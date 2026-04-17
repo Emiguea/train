@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+
+{% block title %}列车时刻表 - 火车售票管理系统{% endblock %}
+
+{% block content %}
+<div class="hero-section">
+    <div class="container text-center">
+        <h1 class="display-4">列车时刻表</h1>
+        <p class="lead">查看所有车次的详细时刻表</p>
+    </div>
+</div>
+
+<div class="container">
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <div class="input-group">
+                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                <input type="text" class="form-control" id="searchInput" 
+                       placeholder="搜索车次、出发站、到达站...">
+            </div>
+        </div>
+        <div class="col-md-6 text-md-end">
+            <div class="btn-group" role="group">
+                <button type="button" class="btn btn-outline-primary active" data-filter="all">
+                    全部
+                </button>
+                <button type="button" class="btn btn-outline-primary" data-filter="高铁">
+                    高铁
+                </button>
+                <button type="button" class="btn btn-outline-primary" data-filter="动车">
+                    动车
+                </button>
+                <button type="button" class="btn btn-outline-primary" data-filter="直达特快">
+                    直达
+                </button>
+                <button type="button" class="btn btn-outline-primary" data-filter="特快">
+                    特快
+                </button>
+                <button type="button" class="btn btn-outline-primary" data-filter="快速">
+                    快速
+                </button>
+            </div>
+        </div>
+    </div>
+
+    {% if trains %}
+        <div class="table-responsive">
+            <table class="table table-hover align-middle">
+                <thead class="table-dark">
+                    <tr>
+                        <th>车次</th>
+                        <th>类型</th>
+                        <th>出发站</th>
+                        <th>到达站</th>
+                        <th>发车时间</th>
+                        <th>到达时间</th>
+                        <th>历时</th>
+                        <th>日期</th>
+                        <th>票价</th>
+                        <th>余票</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody id="trainTableBody">
+                    {% for train in trains %}
+                    <tr class="train-row" data-train-type="{{ train.train_type }}">
+                        <td>
+                            <strong class="text-primary">{{ train.train_no }}</strong>
+                        </td>
+                        <td>
+                            <span class="badge bg-secondary">{{ train.train_type }}</span>
+                        </td>
+                        <td><i class="bi bi-geo-alt text-primary"></i> {{ train.start_station }}</td>
+                        <td><i class="bi bi-geo-alt text-danger"></i> {{ train.end_station }}</td>
+                        <td><strong>{{ train.departure_time }}</strong></td>
+                        <td><strong>{{ train.arrival_time }}</strong></td>
+                        <td><span class="text-muted">{{ train.duration }}</span></td>
+                        <td><span class="text-muted">{{ train.date }}</span></td>
+                        <td><strong class="text-danger">¥{{ train.price }}</strong></td>
+                        <td>
+                            {% if train.available_seats > 20 %}
+                                <span class="text-success"><i class="bi bi-check-circle"></i> 有票</span>
+                            {% elif train.available_seats > 0 %}
+                                <span class="text-warning"><i class="bi bi-exclamation-circle"></i> 余{{ train.available_seats }}张</span>
+                            {% else %}
+                                <span class="text-danger"><i class="bi bi-x-circle"></i> 无座</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="btn-group btn-group-sm" role="group">
+                                <a href="{{ url_for('book', train_id=train.id) }}" 
+                                   class="btn btn-primary {% if train.available_seats <= 0 %}disabled{% endif %}">
+                                    <i class="bi bi-ticket-perforated"></i> 预订
+                                </a>
+                                <button class="btn btn-outline-secondary check-seats-btn" 
+                                        data-train-id="{{ train.id }}">
+                                    <i class="bi bi-info-circle"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="alert alert-info mt-4">
+            <i class="bi bi-info-circle"></i> 共显示 <strong id="trainCount">{{ trains|length }}</strong> 个车次
+        </div>
+    {% else %}
+        <div class="text-center py-5">
+            <i class="bi bi-table display-1 text-muted"></i>
+            <h3 class="mt-3 text-muted">暂无列车数据</h3>
+            <p class="text-muted">列车时刻表为空</p>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    $(document).ready(function() {
+        var $rows = $('.train-row');
+        var $count = $('#trainCount');
+
+        function updateCount() {
+            var visible = $rows.filter(':visible').length;
+            $count.text(visible);
+        }
+
+        $('#searchInput').on('keyup', function() {
+            var val = $.trim($(this).val()).replace(/ +/g, ' ').toLowerCase();
+            
+            $rows.show().filter(function() {
+                var text = $(this).text().replace(/\s+/g, ' ').toLowerCase();
+                return !~text.indexOf(val);
+            }).hide();
+            
+            updateCount();
+        });
+
+        $('[data-filter]').on('click', function() {
+            var filter = $(this).data('filter');
+            
+            $('[data-filter]').removeClass('active');
+            $(this).addClass('active');
+            
+            if (filter === 'all') {
+                $rows.show();
+            } else {
+                $rows.hide();
+                $rows.filter('[data-train-type="' + filter + '"]').show();
+            }
+            
+            updateCount();
+        });
+
+        $('.check-seats-btn').on('click', function() {
+            var trainId = $(this).data('train-id');
+            var btn = $(this);
+            
+            btn.prop('disabled', true);
+            
+            $.ajax({
+                url: '/api/check_seats/' + trainId,
+                method: 'GET',
+                dataType: 'json',
+                success: function(response) {
+                    btn.prop('disabled', false);
+                    
+                    if (response.success) {
+                        alert(`车次 ${response.train_no}：\n当前余票：${response.available_seats} 张`);
+                    }
+                },
+                error: function() {
+                    btn.prop('disabled', false);
+                    alert('查询失败，请稍后重试');
+                }
+            });
+        });
+    });
+</script>
+{% endblock %}
