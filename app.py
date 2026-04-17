@@ -1,10 +1,9 @@
 from flask import Flask, render_template, request, jsonify, redirect, url_for, flash
 from flask_sqlalchemy import SQLAlchemy
 from flask_wtf import FlaskForm
-from wtforms import StringField, DateField, SelectField, SubmitField, IntegerField, PasswordField
+from wtforms import StringField, DateField, SelectField, SubmitField, PasswordField
 from wtforms.validators import DataRequired, Length
-from datetime import datetime, date
-import os
+from datetime import datetime, date, time
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'train_ticket_secret_key_2024'
@@ -22,9 +21,6 @@ class User(db.Model):
     id_card = db.Column(db.String(18), unique=True, nullable=False)
     phone = db.Column(db.String(11), nullable=False)
     orders = db.relationship('Order', backref='user', lazy=True)
-    
-    def __repr__(self):
-        return f'<User {self.username}>'
 
 
 class Train(db.Model):
@@ -41,9 +37,6 @@ class Train(db.Model):
     price = db.Column(db.Float, nullable=False)
     date = db.Column(db.Date, nullable=False)
     orders = db.relationship('Order', backref='train', lazy=True)
-    
-    def __repr__(self):
-        return f'<Train {self.train_no}>'
 
 
 class Order(db.Model):
@@ -57,9 +50,6 @@ class Order(db.Model):
     status = db.Column(db.String(20), default='待支付')
     create_time = db.Column(db.DateTime, default=datetime.utcnow)
     total_price = db.Column(db.Float, nullable=False)
-    
-    def __repr__(self):
-        return f'<Order {self.order_no}>'
 
 
 class SearchForm(FlaskForm):
@@ -100,12 +90,6 @@ STATIONS = [
 
 def get_stations():
     return [(station, station) for station in STATIONS]
-
-
-@app.before_request
-def before_request():
-    if not hasattr(app, 'stations_initialized'):
-        app.stations_initialized = True
 
 
 @app.route('/')
@@ -299,8 +283,6 @@ def init_db():
     db.create_all()
     
     if Train.query.count() == 0:
-        from datetime import time
-        
         test_trains = [
             ('G1', '高铁', '北京', '上海', time(7, 0), time(11, 30), '4小时30分', 100, 100, 553.0),
             ('G2', '高铁', '上海', '北京', time(8, 0), time(12, 30), '4小时30分', 100, 95, 553.0),
