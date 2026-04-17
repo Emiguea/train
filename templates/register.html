@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+
+{% block title %}用户注册 - 火车售票管理系统{% endblock %}
+
+{% block page_header %}
+<div class="page-header">
+    <div class="container">
+        <div class="row align-items-center">
+            <div class="col-md-8">
+                <h2 class="page-title">
+                    <i class="bi bi-person-plus me-2"></i>用户注册
+                </h2>
+                <p class="page-subtitle mb-0">注册新账号，开启便捷购票之旅</p>
+            </div>
+            <div class="col-md-4 text-md-end">
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb mb-0 justify-content-md-end">
+                        <li class="breadcrumb-item"><a href="{{ url_for('index') }}">首页</a></li>
+                        <li class="breadcrumb-item active">用户注册</li>
+                    </ol>
+                </nav>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="register-container">
+    <div class="card auth-card">
+        <div class="auth-icon">
+            <i class="bi bi-person-fill-add"></i>
+        </div>
+        <h3 class="text-center mb-4">注册新账号</h3>
+        
+        <form method="POST">
+            {{ form.hidden_tag() }}
+            
+            <div class="row">
+                <div class="col-md-6 mb-4">
+                    <label class="form-label">用户名</label>
+                    <div class="search-input-group">
+                        <i class="bi bi-person"></i>
+                        {{ form.username(class="form-control", placeholder="请输入用户名") }}
+                    </div>
+                    {% if form.username.errors %}
+                        <div class="text-danger small mt-2">
+                            {% for error in form.username.errors %}
+                                <i class="bi bi-exclamation-circle"></i> {{ error }}
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+
+                <div class="col-md-6 mb-4">
+                    <label class="form-label">密码</label>
+                    <div class="search-input-group">
+                        <i class="bi bi-lock"></i>
+                        {{ form.password(class="form-control", placeholder="至少6位密码") }}
+                    </div>
+                    {% if form.password.errors %}
+                        <div class="text-danger small mt-2">
+                            {% for error in form.password.errors %}
+                                <i class="bi bi-exclamation-circle"></i> {{ error }}
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label">真实姓名</label>
+                <div class="search-input-group">
+                    <i class="bi bi-person-badge"></i>
+                    {{ form.real_name(class="form-control", placeholder="请输入真实姓名") }}
+                </div>
+                {% if form.real_name.errors %}
+                    <div class="text-danger small mt-2">
+                        {% for error in form.real_name.errors %}
+                            <i class="bi bi-exclamation-circle"></i> {{ error }}
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label">身份证号</label>
+                <div class="search-input-group">
+                    <i class="bi bi-credit-card"></i>
+                    {{ form.id_card(class="form-control", placeholder="请输入18位身份证号") }}
+                </div>
+                {% if form.id_card.errors %}
+                    <div class="text-danger small mt-2">
+                        {% for error in form.id_card.errors %}
+                            <i class="bi bi-exclamation-circle"></i> {{ error }}
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            </div>
+
+            <div class="mb-4">
+                <label class="form-label">手机号</label>
+                <div class="search-input-group">
+                    <i class="bi bi-telephone"></i>
+                    {{ form.phone(class="form-control", placeholder="请输入11位手机号") }}
+                </div>
+                {% if form.phone.errors %}
+                    <div class="text-danger small mt-2">
+                        {% for error in form.phone.errors %}
+                            <i class="bi bi-exclamation-circle"></i> {{ error }}
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            </div>
+
+            <div class="alert alert-info" role="alert">
+                <h6 class="alert-heading"><i class="bi bi-info-circle-fill me-1"></i>注册须知</h6>
+                <ul class="mb-0 small">
+                    <li>请确保所有信息真实有效</li>
+                    <li>身份证号将用于车票验证</li>
+                    <li>手机号将用于接收通知</li>
+                </ul>
+            </div>
+
+            <div class="d-grid gap-2 mb-4">
+                <button type="submit" class="btn btn-primary">
+                    <i class="bi bi-person-check me-1"></i>立即注册
+                </button>
+            </div>
+        </form>
+
+        <div class="divider"></div>
+
+        <div class="text-center">
+            <p class="text-muted-custom mb-0">
+                已有账号？
+                <a href="{{ url_for('login') }}" class="text-decoration-none">
+                    <i class="bi bi-box-arrow-in-right me-1"></i>立即登录
+                </a>
+            </p>
+        </div>
+    </div>
+</div>
+{% endblock %}
