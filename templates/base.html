@@ -183,12 +183,15 @@
             font-size: 1.375rem;
             color: var(--danger-color);
             font-weight: 700;
+            display: inline-flex;
+            align-items: baseline;
         }
 
         .price::before {
             content: '¥';
             font-size: 0.875rem;
             font-weight: 500;
+            margin-right: 0.125rem;
         }
 
         .seats {
@@ -196,6 +199,9 @@
             padding: 0.25rem 0.625rem;
             border-radius: 0.25rem;
             font-weight: 500;
+            display: inline-flex;
+            align-items: center;
+            white-space: nowrap;
         }
 
         .seats.available {
