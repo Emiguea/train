@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+
+{% block title %}订单详情 - 火车售票管理系统{% endblock %}
+
+{% block content %}
+<div class="hero-section">
+    <div class="container text-center">
+        <h1 class="display-4">订单详情</h1>
+        <p class="lead">查看订单详细信息</p>
+    </div>
+</div>
+
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card mb-4 shadow-sm">
+                <div class="card-header {% if order.status == '待支付' %}bg-warning{% elif order.status == '已取消' %}bg-secondary{% else %}bg-success{% endif %} text-white">
+                    <h5 class="mb-0">
+                        <i class="bi bi-receipt"></i> 订单号：{{ order.order_no }}
+                        <span class="float-end">
+                            <i class="bi bi-circle-fill"></i> {{ order.status }}
+                        </span>
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-borderless">
+                            <tbody>
+                                <tr>
+                                    <td class="text-muted">下单时间</td>
+                                    <td><i class="bi bi-calendar-event"></i> {{ order.create_time.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                                </tr>
+                                <tr>
+                                    <td class="text-muted">订单状态</td>
+                                    <td>
+                                        <span class="order-status 
+                                            {% if order.status == '待支付' %}status-pending
+                                            {% elif order.status == '已取消' %}status-cancelled
+                                            {% else %}status-paid{% endif %}">
+                                            {{ order.status }}
+                                        </span>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mb-4 shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0"><i class="bi bi-train-front"></i> 车次信息</h5>
+                </div>
+                <div class="card-body">
+                    <div class="text-center mb-4">
+                        <div class="train-number display-6">{{ order.train.train_no }}</div>
+                        <div class="train-type">{{ order.train.train_type }}</div>
+                    </div>
+                    
+                    <div class="row align-items-center">
+                        <div class="col-md-4 text-center">
+                            <div class="time display-6">{{ order.train.departure_time }}</div>
+                            <div class="station-name h5">{{ order.train.start_station }}</div>
+                            <div class="text-muted small">出发站</div>
+                        </div>
+                        <div class="col-md-4 text-center">
+                            <div class="duration h6">{{ order.train.duration }}</div>
+                            <div class="display-6 text-primary"><i class="bi bi-arrow-right"></i></div>
+                            <div class="text-muted small">{{ order.train.date }}</div>
+                        </div>
+                        <div class="col-md-4 text-center">
+                            <div class="time display-6">{{ order.train.arrival_time }}</div>
+                            <div class="station-name h5">{{ order.train.end_station }}</div>
+                            <div class="text-muted small">到达站</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mb-4 shadow-sm">
+                <div class="card-header bg-info text-white">
+                    <h5 class="mb-0"><i class="bi bi-person-badge"></i> 乘客信息</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table">
+                            <tbody>
+                                <tr>
+                                    <td class="text-muted" style="width: 150px;">乘客姓名</td>
+                                    <td><i class="bi bi-person"></i> {{ order.passenger_name }}</td>
+                                </tr>
+                                <tr>
+                                    <td class="text-muted">身份证号</td>
+                                    <td><i class="bi bi-credit-card"></i> {{ order.passenger_id[:6] }}********{{ order.passenger_id[-4:] }}</td>
+                                </tr>
+                                <tr>
+                                    <td class="text-muted">座位号</td>
+                                    <td><i class="bi bi-ticket-perforated"></i> {{ order.seat_no }}号</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mb-4 shadow-sm">
+                <div class="card-header bg-warning text-dark">
+                    <h5 class="mb-0"><i class="bi bi-cash"></i> 支付信息</h5>
+                </div>
+                <div class="card-body">
+                    <div class="text-center py-3">
+                        <div class="text-muted mb-2">订单金额</div>
+                        <div class="price display-4">¥{{ order.total_price }}</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="d-grid gap-2">
+                <a href="{{ url_for('orders') }}" class="btn btn-outline-secondary btn-lg">
+                    <i class="bi bi-arrow-left"></i> 返回订单列表
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
