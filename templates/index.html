@@ -1,0 +1,251 @@
+{% extends "base.html" %}
+
+{% block title %}车票查询 - 火车售票管理系统{% endblock %}
+
+{% block content %}
+<div class="hero-section">
+    <div class="container text-center">
+        <h1 class="display-4">火车售票管理系统</h1>
+        <p class="lead">便捷查询，轻松购票，享受美好旅程</p>
+    </div>
+</div>
+
+<div class="container">
+    <div class="search-box mb-4">
+        <h3 class="mb-4"><i class="bi bi-search"></i> 车票查询</h3>
+        <form id="searchForm" method="GET">
+            <div class="row g-3">
+                <div class="col-md-3">
+                    <label class="form-label">出发站</label>
+                    {{ form.start_station(class="form-select") }}
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">到达站</label>
+                    {{ form.end_station(class="form-select") }}
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">出发日期</label>
+                    {{ form.date(class="form-control", type="date") }}
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label">车次号（可选）</label>
+                    {{ form.train_no(class="form-control", placeholder="例如：G1") }}
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="submit" class="btn btn-primary w-100 btn-lg">
+                        <i class="bi bi-search"></i> 查询
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <div class="loading" id="loadingIndicator">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">加载中...</span>
+        </div>
+        <p class="mt-2">正在查询车票信息...</p>
+    </div>
+
+    <div id="searchResults"></div>
+
+    <div class="row mt-4">
+        <div class="col-md-4">
+            <div class="card text-center p-4">
+                <i class="bi bi-train-front display-1 text-primary mb-3"></i>
+                <h4>便捷查询</h4>
+                <p class="text-muted">支持按站点、日期、车次号多种方式查询车票</p>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card text-center p-4">
+                <i class="bi bi-speedometer2 display-1 text-success mb-3"></i>
+                <h4>实时余票</h4>
+                <p class="text-muted">实时更新余票信息，让您随时掌握车票动态</p>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card text-center p-4">
+                <i class="bi bi-shield-check display-1 text-info mb-3"></i>
+                <h4>安全购票</h4>
+                <p class="text-muted">安全可靠的在线预订系统，保障您的购票安全</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    $(document).ready(function() {
+        function formatTime(timeStr) {
+            return timeStr;
+        }
+
+        function renderTrainCard(train) {
+            let seatClass = '';
+            let seatText = '';
+            
+            if (train.available_seats > 20) {
+                seatClass = 'seats';
+                seatText = '有票';
+            } else if (train.available_seats > 0) {
+                seatClass = 'seats low';
+                seatText = `余${train.available_seats}张`;
+            } else {
+                seatClass = 'seats none';
+                seatText = '无座';
+            }
+
+            return `
+                <div class="card train-card mb-3">
+                    <div class="card-body">
+                        <div class="row align-items-center">
+                            <div class="col-md-2">
+                                <div class="train-number">${train.train_no}</div>
+                                <div class="train-type">${train.train_type}</div>
+                                <div class="duration">${train.date}</div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="station-info">
+                                    <div>
+                                        <div class="time">${train.departure_time}</div>
+                                        <div class="station-name">${train.start_station}</div>
+                                    </div>
+                                    <div class="text-center">
+                                        <div class="duration">${train.duration}</div>
+                                        <div><i class="bi bi-arrow-right"></i></div>
+                                    </div>
+                                    <div>
+                                        <div class="time">${train.arrival_time}</div>
+                                        <div class="station-name">${train.end_station}</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="price">¥${train.price}</div>
+                                <div class="${seatClass}">
+                                    <i class="bi bi-person-fill"></i> ${seatText}
+                                </div>
+                                <div class="duration">总座数：${train.total_seats}</div>
+                            </div>
+                            <div class="col-md-3 text-end">
+                                <button class="btn btn-primary book-btn" data-train-id="${train.id}">
+                                    <i class="bi bi-ticket-perforated"></i> 预订
+                                </button>
+                                <button class="btn btn-outline-secondary check-seats-btn ms-2" data-train-id="${train.id}" title="查询余票">
+                                    <i class="bi bi-info-circle"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function showLoading() {
+            $('#loadingIndicator').addClass('show');
+            $('#searchResults').html('');
+        }
+
+        function hideLoading() {
+            $('#loadingIndicator').removeClass('show');
+        }
+
+        $('#searchForm').on('submit', function(e) {
+            e.preventDefault();
+            
+            var startStation = $('#start_station').val();
+            var endStation = $('#end_station').val();
+            var date = $('#date').val();
+            var trainNo = $('#train_no').val();
+
+            if (!startStation || !endStation) {
+                alert('请选择出发站和到达站');
+                return;
+            }
+
+            if (startStation === endStation) {
+                alert('出发站和到达站不能相同');
+                return;
+            }
+
+            showLoading();
+
+            $.ajax({
+                url: '/search',
+                method: 'GET',
+                data: {
+                    start_station: startStation,
+                    end_station: endStation,
+                    date: date,
+                    train_no: trainNo
+                },
+                dataType: 'json',
+                success: function(response) {
+                    hideLoading();
+                    
+                    if (response.success && response.trains.length > 0) {
+                        var html = `<div class="alert alert-info">
+                            <i class="bi bi-info-circle"></i> 共找到 <strong>${response.trains.length}</strong> 个车次
+                        </div>`;
+                        
+                        response.trains.forEach(function(train) {
+                            html += renderTrainCard(train);
+                        });
+                        
+                        $('#searchResults').html(html);
+                    } else {
+                        $('#searchResults').html(`
+                            <div class="text-center py-5">
+                                <i class="bi bi-train-front display-1 text-muted"></i>
+                                <h3 class="mt-3 text-muted">未找到符合条件的车次</h3>
+                                <p class="text-muted">请尝试修改查询条件后重新查询</p>
+                            </div>
+                        `);
+                    }
+                },
+                error: function() {
+                    hideLoading();
+                    $('#searchResults').html(`
+                        <div class="alert alert-danger">
+                            <i class="bi bi-exclamation-triangle"></i> 查询失败，请稍后重试
+                        </div>
+                    `);
+                }
+            });
+        });
+
+        $(document).on('click', '.book-btn', function() {
+            var trainId = $(this).data('train-id');
+            window.location.href = '/book/' + trainId;
+        });
+
+        $(document).on('click', '.check-seats-btn', function() {
+            var trainId = $(this).data('train-id');
+            var btn = $(this);
+            
+            btn.prop('disabled', true).html('<i class="bi bi-hourglass-split"></i>');
+            
+            $.ajax({
+                url: '/api/check_seats/' + trainId,
+                method: 'GET',
+                dataType: 'json',
+                success: function(response) {
+                    btn.prop('disabled', false).html('<i class="bi bi-info-circle"></i>');
+                    
+                    if (response.success) {
+                        alert(`车次 ${response.train_no}：\n当前余票：${response.available_seats} 张`);
+                    }
+                },
+                error: function() {
+                    btn.prop('disabled', false).html('<i class="bi bi-info-circle"></i>');
+                    alert('查询失败，请稍后重试');
+                }
+            });
+        });
+
+        $('#searchForm').trigger('submit');
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+
+{% block title %}车票预订 - 火车售票管理系统{% endblock %}
+
+{% block content %}
+<div class="hero-section">
+    <div class="container text-center">
+        <h1 class="display-4">车票预订</h1>
+        <p class="lead">确认车次信息并完成预订</p>
+    </div>
+</div>
+
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card mb-4 shadow-sm">
+                <div class="card-header bg-primary text-white">
+                    <h5 class="mb-0"><i class="bi bi-train-front"></i> 车次信息</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-md-3 text-center">
+                            <div class="train-number">{{ train.train_no }}</div>
+                            <div class="train-type">{{ train.train_type }}</div>
+                            <div class="duration">{{ train.date }}</div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="station-info">
+                                <div class="text-center">
+                                    <div class="time">{{ train.departure_time }}</div>
+                                    <div class="station-name">{{ train.start_station }}</div>
+                                </div>
+                                <div class="text-center">
+                                    <div class="duration">{{ train.duration }}</div>
+                                    <div><i class="bi bi-arrow-right"></i></div>
+                                </div>
+                                <div class="text-center">
+                                    <div class="time">{{ train.arrival_time }}</div>
+                                    <div class="station-name">{{ train.end_station }}</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3 text-end">
+                            <div class="price">¥{{ train.price }}</div>
+                            <div class="{% if train.available_seats > 20 %}seats{% elif train.available_seats > 0 %}seats low{% else %}seats none{% endif %}">
+                                <i class="bi bi-person-fill"></i> 
+                                {% if train.available_seats > 20 %}有票{% elif train.available_seats > 0 %}余{{ train.available_seats }}张{% else %}无座{% endif %}
+                            </div>
+                            <div class="duration">总座数：{{ train.total_seats }}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card shadow-sm">
+                <div class="card-header bg-success text-white">
+                    <h5 class="mb-0"><i class="bi bi-person-badge"></i> 乘客信息</h5>
+                </div>
+                <div class="card-body p-5">
+                    <form method="POST">
+                        {{ form.hidden_tag() }}
+
+                        <div class="mb-4">
+                            <label class="form-label">
+                                <i class="bi bi-person"></i> 乘客姓名
+                            </label>
+                            {{ form.passenger_name(class="form-control form-control-lg", placeholder="请输入乘客真实姓名") }}
+                            {% if form.passenger_name.errors %}
+                                <div class="text-danger small mt-1">
+                                    {% for error in form.passenger_name.errors %}
+                                        <i class="bi bi-exclamation-circle"></i> {{ error }}
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="form-label">
+                                <i class="bi bi-credit-card"></i> 身份证号
+                            </label>
+                            {{ form.passenger_id(class="form-control form-control-lg", placeholder="请输入18位身份证号") }}
+                            {% if form.passenger_id.errors %}
+                                <div class="text-danger small mt-1">
+                                    {% for error in form.passenger_id.errors %}
+                                        <i class="bi bi-exclamation-circle"></i> {{ error }}
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        <div class="alert alert-info" role="alert">
+                            <h6 class="alert-heading"><i class="bi bi-info-circle"></i> 预订须知</h6>
+                            <ul class="mb-0 small">
+                                <li>请确保乘客信息与身份证一致</li>
+                                <li>预订成功后请及时完成支付</li>
+                                <li>如需退票请提前操作</li>
+                            </ul>
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-primary btn-lg" id="submitBtn">
+                                <i class="bi bi-check-circle"></i> 确认预订 ¥{{ train.price }}
+                            </button>
+                            <a href="{{ url_for('index') }}" class="btn btn-outline-secondary btn-lg">
+                                <i class="bi bi-arrow-left"></i> 返回查询
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    $(document).ready(function() {
+        $('#submitBtn').on('click', function(e) {
+            var name = $('#passenger_name').val();
+            var idCard = $('#passenger_id').val();
+            
+            if (!name || !idCard) {
+                return;
+            }
+            
+            if (idCard.length !== 18) {
+                alert('请输入18位身份证号');
+                e.preventDefault();
+                return;
+            }
+            
+            var confirmed = confirm('确认预订此车票？\n\n' +
+                '车次：{{ train.train_no }}\n' +
+                '乘客：' + name + '\n' +
+                '票价：¥{{ train.price }}');
+                
+            if (!confirmed) {
+                e.preventDefault();
+            }
+        });
+    });
+</script>
+{% endblock %}
