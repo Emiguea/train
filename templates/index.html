@@ -2,24 +2,44 @@
 
 {% block title %}车票查询 - 火车售票管理系统{% endblock %}
 
-{% block content %}
-<div class="hero-section">
-    <div class="container text-center">
-        <h1 class="display-4">火车售票管理系统</h1>
-        <p class="lead">便捷查询，轻松购票，享受美好旅程</p>
+{% block page_header %}
+<div class="page-header">
+    <div class="container">
+        <div class="row align-items-center">
+            <div class="col-md-8">
+                <h2 class="page-title">
+                    <i class="bi bi-ticket-perforated me-2"></i>车票查询
+                </h2>
+                <p class="page-subtitle mb-0">查询可用车次，轻松预订车票</p>
+            </div>
+            <div class="col-md-4 text-md-end">
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb mb-0 justify-content-md-end">
+                        <li class="breadcrumb-item"><a href="{{ url_for('index') }}">首页</a></li>
+                        <li class="breadcrumb-item active">车票查询</li>
+                    </ol>
+                </nav>
+            </div>
+        </div>
     </div>
 </div>
+{% endblock %}
 
-<div class="container">
-    <div class="search-box mb-4">
-        <h3 class="mb-4"><i class="bi bi-search"></i> 车票查询</h3>
+{% block content %}
+<div class="card mb-4">
+    <div class="card-header">
+        <h5 class="mb-0">
+            <i class="bi bi-search"></i> 查询条件
+        </h5>
+    </div>
+    <div class="card-body">
         <form id="searchForm" method="GET">
-            <div class="row g-3">
-                <div class="col-md-3">
+            <div class="row g-3 align-items-end">
+                <div class="col-md-2">
                     <label class="form-label">出发站</label>
                     {{ form.start_station(class="form-select") }}
                 </div>
-                <div class="col-md-3">
+                <div class="col-md-2">
                     <label class="form-label">到达站</label>
                     {{ form.end_station(class="form-select") }}
                 </div>
@@ -31,44 +51,55 @@
                     <label class="form-label">车次号（可选）</label>
                     {{ form.train_no(class="form-control", placeholder="例如：G1") }}
                 </div>
-                <div class="col-md-2 d-flex align-items-end">
-                    <button type="submit" class="btn btn-primary w-100 btn-lg">
-                        <i class="bi bi-search"></i> 查询
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="bi bi-search me-1"></i>查询
+                    </button>
+                </div>
+                <div class="col-md-2">
+                    <button type="button" class="btn btn-outline-secondary w-100" id="resetBtn">
+                        <i class="bi bi-arrow-counterclockwise me-1"></i>重置
                     </button>
                 </div>
             </div>
         </form>
     </div>
+</div>
 
-    <div class="loading" id="loadingIndicator">
-        <div class="spinner-border text-primary" role="status">
-            <span class="visually-hidden">加载中...</span>
-        </div>
-        <p class="mt-2">正在查询车票信息...</p>
+<div class="loading" id="loadingIndicator">
+    <div class="spinner-border" role="status">
+        <span class="visually-hidden">加载中...</span>
     </div>
+    <p class="mt-2 text-muted-custom">正在查询车票信息...</p>
+</div>
 
-    <div id="searchResults"></div>
+<div id="searchResults"></div>
 
-    <div class="row mt-5 mb-4">
-        <div class="col-md-4 text-center">
-            <div class="p-4">
-                <i class="bi bi-train-front display-1 text-primary mb-3"></i>
-                <h4>便捷查询</h4>
-                <p class="text-muted">支持按站点、日期、车次号多种方式查询车票</p>
+<div class="card mt-4" id="quickInfo">
+    <div class="card-header">
+        <h5 class="mb-0">
+            <i class="bi bi-info-circle"></i> 系统提示
+        </h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-4">
+                <div class="info-badge">
+                    <i class="bi bi-clock"></i>
+                    预售期：30天内车票
+                </div>
             </div>
-        </div>
-        <div class="col-md-4 text-center">
-            <div class="p-4">
-                <i class="bi bi-speedometer2 display-1 text-success mb-3"></i>
-                <h4>实时余票</h4>
-                <p class="text-muted">实时更新余票信息，让您随时掌握车票动态</p>
+            <div class="col-md-4">
+                <div class="info-badge">
+                    <i class="bi bi-person-check"></i>
+                    请使用真实身份信息购票
+                </div>
             </div>
-        </div>
-        <div class="col-md-4 text-center">
-            <div class="p-4">
-                <i class="bi bi-shield-check display-1 text-info mb-3"></i>
-                <h4>安全购票</h4>
-                <p class="text-muted">安全可靠的在线预订系统，保障您的购票安全</p>
+            <div class="col-md-4">
+                <div class="info-badge">
+                    <i class="bi bi-shield-check"></i>
+                    您的信息将被安全保护
+                </div>
             </div>
         </div>
     </div>
@@ -87,7 +118,7 @@
             let seatText = '';
             
             if (train.available_seats > 20) {
-                seatClass = 'seats';
+                seatClass = 'seats available';
                 seatText = '有票';
             } else if (train.available_seats > 0) {
                 seatClass = 'seats low';
@@ -98,42 +129,43 @@
             }
 
             return `
-                <div class="card train-card mb-3">
+                <div class="card train-card">
                     <div class="card-body">
                         <div class="row align-items-center">
-                            <div class="col-md-2">
+                            <div class="col-md-2 text-center">
                                 <div class="train-number">${train.train_no}</div>
-                                <div class="train-type">${train.train_type}</div>
-                                <div class="duration">${train.date}</div>
+                                <span class="train-type">${train.train_type}</span>
+                                <div class="duration mt-1">${train.date}</div>
                             </div>
-                            <div class="col-md-4">
+                            <div class="col-md-5">
                                 <div class="station-info">
-                                    <div>
+                                    <div class="text-center">
                                         <div class="time">${train.departure_time}</div>
                                         <div class="station-name">${train.start_station}</div>
                                     </div>
-                                    <div class="text-center">
+                                    <div class="text-center px-3">
                                         <div class="duration">${train.duration}</div>
-                                        <div><i class="bi bi-arrow-right"></i></div>
+                                        <div class="arrow-separator"><i class="bi bi-arrow-right"></i></div>
                                     </div>
-                                    <div>
+                                    <div class="text-center">
                                         <div class="time">${train.arrival_time}</div>
                                         <div class="station-name">${train.end_station}</div>
                                     </div>
                                 </div>
                             </div>
-                            <div class="col-md-3">
-                                <div class="price">¥${train.price}</div>
-                                <div class="${seatClass}">
+                            <div class="col-md-2 text-center">
+                                <div class="price">${train.price}</div>
+                                <div class="${seatClass} mt-1">
                                     <i class="bi bi-person-fill"></i> ${seatText}
                                 </div>
-                                <div class="duration">总座数：${train.total_seats}</div>
+                                <div class="duration mt-1">总座数：${train.total_seats}</div>
                             </div>
                             <div class="col-md-3 text-end">
-                                <button class="btn btn-primary book-btn" data-train-id="${train.id}">
+                                <button class="btn btn-primary book-btn" data-train-id="${train.id}" 
+                                    ${train.available_seats <= 0 ? 'disabled' : ''}>
                                     <i class="bi bi-ticket-perforated"></i> 预订
                                 </button>
-                                <button class="btn btn-outline-secondary check-seats-btn ms-2" data-train-id="${train.id}" title="查询余票">
+                                <button class="btn btn-outline-secondary check-seats-btn ms-1" data-train-id="${train.id}" title="查询余票">
                                     <i class="bi bi-info-circle"></i>
                                 </button>
                             </div>
@@ -146,11 +178,18 @@
         function showLoading() {
             $('#loadingIndicator').addClass('show');
             $('#searchResults').html('');
+            $('#quickInfo').hide();
         }
 
         function hideLoading() {
             $('#loadingIndicator').removeClass('show');
         }
+
+        $('#resetBtn').on('click', function() {
+            $('#searchForm')[0].reset();
+            $('#searchResults').html('');
+            $('#quickInfo').show();
+        });
 
         $('#searchForm').on('submit', function(e) {
             e.preventDefault();
@@ -186,8 +225,18 @@
                     hideLoading();
                     
                     if (response.success && response.trains.length > 0) {
-                        var html = `<div class="alert alert-info">
-                            <i class="bi bi-info-circle"></i> 共找到 <strong>${response.trains.length}</strong> 个车次
+                        var html = `<div class="card mb-3">
+                            <div class="card-body py-3">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span>
+                                        <i class="bi bi-info-circle-fill text-primary me-2"></i>
+                                        共找到 <strong class="text-primary">${response.trains.length}</strong> 个车次
+                                    </span>
+                                    <span class="text-muted-custom small">
+                                        出发站：${startStation} | 到达站：${endStation} | 日期：${date}
+                                    </span>
+                                </div>
+                            </div>
                         </div>`;
                         
                         response.trains.forEach(function(train) {
@@ -197,10 +246,13 @@
                         $('#searchResults').html(html);
                     } else {
                         $('#searchResults').html(`
-                            <div class="text-center py-5">
-                                <i class="bi bi-train-front display-1 text-muted"></i>
-                                <h3 class="mt-3 text-muted">未找到符合条件的车次</h3>
-                                <p class="text-muted">请尝试修改查询条件后重新查询</p>
+                            <div class="empty-state">
+                                <i class="bi bi-train-front"></i>
+                                <h4>未找到符合条件的车次</h4>
+                                <p>请尝试修改查询条件后重新查询</p>
+                                <button class="btn btn-primary" onclick="$('#resetBtn').click();">
+                                    <i class="bi bi-arrow-counterclockwise"></i> 重新查询
+                                </button>
                             </div>
                         `);
                     }
@@ -209,7 +261,8 @@
                     hideLoading();
                     $('#searchResults').html(`
                         <div class="alert alert-danger">
-                            <i class="bi bi-exclamation-triangle"></i> 查询失败，请稍后重试
+                            <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                            查询失败，请稍后重试
                         </div>
                     `);
                 }
@@ -218,7 +271,9 @@
 
         $(document).on('click', '.book-btn', function() {
             var trainId = $(this).data('train-id');
-            window.location.href = '/book/' + trainId;
+            if (!$(this).is(':disabled')) {
+                window.location.href = '/book/' + trainId;
+            }
         });
 
         $(document).on('click', '.check-seats-btn', function() {
@@ -244,8 +299,6 @@
                 }
             });
         });
-
-        $('#searchForm').trigger('submit');
     });
 </script>
 {% endblock %}
