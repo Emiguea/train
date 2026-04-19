@@ -50,8 +50,8 @@
                         <i class="bi bi-train-front text-primary me-1"></i>{{ order.train.train_no }}
                     </h5>
                     <span class="order-status 
-                        {% if order.status == '待支付' %}status-pending
-                        {% elif order.status == '已取消' %}status-cancelled
+                        {% if order.status == '待支付' or order.status == '等待中' %}status-pending
+                        {% elif order.status == '已取消' or order.status == '已退票' or order.status == '已改签' %}status-cancelled
                         {% else %}status-paid{% endif %}">
                         {{ order.status }}
                     </span>
@@ -101,6 +101,14 @@
                     <a href="{{ url_for('order_detail', order_id=order.id) }}" class="btn btn-outline-primary btn-sm">
                         <i class="bi bi-eye me-1"></i>详情
                     </a>
+                    {% if order.status == '已支付' %}
+                    <a href="{{ url_for('refund', order_id=order.id) }}" class="btn btn-outline-danger btn-sm">
+                        <i class="bi bi-arrow-return-left me-1"></i>退票
+                    </a>
+                    <a href="{{ url_for('change_train', order_id=order.id) }}" class="btn btn-outline-info btn-sm">
+                        <i class="bi bi-arrow-left-right me-1"></i>改签
+                    </a>
+                    {% endif %}
                     {% if order.status == '待支付' %}
                     <button class="btn btn-outline-danger btn-sm cancel-order-btn" 
                             data-order-id="{{ order.id }}">

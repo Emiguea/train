@@ -1,3 +1,4 @@
+import os
 from flask import Flask, render_template, request, jsonify, redirect, url_for, flash
 from flask_sqlalchemy import SQLAlchemy
 from flask_wtf import FlaskForm
@@ -5,10 +6,13 @@ from wtforms import StringField, DateField, SelectField, SubmitField, PasswordFi
 from wtforms.validators import DataRequired, Length
 from datetime import datetime, date, time
 
+basedir = os.path.abspath(os.path.dirname(__file__))
+
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'train_ticket_secret_key_2024'
-app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///train_ticket.db'
+app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///' + os.path.join(basedir, 'train_ticket.db')
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+app.config['SQLALCHEMY_ECHO'] = False
 
 db = SQLAlchemy(app)
 
@@ -47,9 +51,30 @@ class Order(db.Model):
     seat_no = db.Column(db.String(20), nullable=False)
     passenger_name = db.Column(db.String(80), nullable=False)
     passenger_id = db.Column(db.String(18), nullable=False)
-    status = db.Column(db.String(20), default='待支付')
+    status = db.Column(db.String(20), default='已支付')
     create_time = db.Column(db.DateTime, default=datetime.utcnow)
     total_price = db.Column(db.Float, nullable=False)
+    refund_time = db.Column(db.DateTime)
+    refund_amount = db.Column(db.Float, default=0)
+    changed_from_id = db.Column(db.Integer, db.ForeignKey('order.id'))
+    changed_to_id = db.Column(db.Integer, db.ForeignKey('order.id'))
+    original_price = db.Column(db.Float)
+
+
+class WaitListOrder(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    wait_no = db.Column(db.String(30), unique=True, nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey('user.id'), nullable=False)
+    train_id = db.Column(db.Integer, db.ForeignKey('train.id'), nullable=False)
+    passenger_name = db.Column(db.String(80), nullable=False)
+    passenger_id = db.Column(db.String(18), nullable=False)
+    status = db.Column(db.String(20), default='等待中')
+    create_time = db.Column(db.DateTime, default=datetime.utcnow)
+    processed_time = db.Column(db.DateTime)
+    related_order_id = db.Column(db.Integer, db.ForeignKey('order.id'))
+    priority = db.Column(db.Integer, default=0)
+    related_order = db.relationship('Order', foreign_keys=[related_order_id], backref='waitlist_orders')
+    train = db.relationship('Train', backref='waitlist_orders')
 
 
 class SearchForm(FlaskForm):
@@ -79,6 +104,17 @@ class BookForm(FlaskForm):
     passenger_name = StringField('乘客姓名', validators=[DataRequired()])
     passenger_id = StringField('身份证号', validators=[DataRequired(), Length(min=18, max=18)])
     submit = SubmitField('确认预订')
+
+
+class ChangeTrainForm(FlaskForm):
+    new_train_id = SelectField('选择新车次', validators=[DataRequired()], choices=[])
+    submit = SubmitField('确认改签')
+
+
+class WaitListForm(FlaskForm):
+    passenger_name = StringField('乘客姓名', validators=[DataRequired()])
+    passenger_id = StringField('身份证号', validators=[DataRequired(), Length(min=18, max=18)])
+    submit = SubmitField('确认候补')
 
 
 STATIONS = [
@@ -274,9 +310,240 @@ def cancel_order(order_id):
     order.status = '已取消'
     train = Train.query.get(order.train_id)
     train.available_seats += 1
+    
+    process_wait_list(train.id)
     db.session.commit()
     
     return jsonify({'success': True, 'message': '订单已取消'})
+
+
+def process_wait_list(train_id):
+    waiting_orders = WaitListOrder.query.filter_by(
+        train_id=train_id, 
+        status='等待中'
+    ).order_by(WaitListOrder.priority.asc(), WaitListOrder.create_time.asc()).all()
+    
+    train = Train.query.get(train_id)
+    
+    for wait_order in waiting_orders:
+        if train.available_seats > 0:
+            order_no = f"ORD{datetime.now().strftime('%Y%m%d%H%M%S')}"
+            seat_no = f"{train.total_seats - train.available_seats + 1:03d}"
+            
+            new_order = Order(
+                order_no=order_no,
+                user_id=wait_order.user_id,
+                train_id=train.id,
+                seat_no=seat_no,
+                passenger_name=wait_order.passenger_name,
+                passenger_id=wait_order.passenger_id,
+                total_price=train.price
+            )
+            
+            train.available_seats -= 1
+            
+            wait_order.status = '已成功'
+            wait_order.processed_time = datetime.utcnow()
+            
+            db.session.add(new_order)
+            db.session.flush()
+            wait_order.related_order_id = new_order.id
+        else:
+            break
+
+
+@app.route('/waitlist/<int:train_id>', methods=['GET', 'POST'])
+def waitlist(train_id):
+    train = Train.query.get_or_404(train_id)
+    form = WaitListForm()
+    
+    if train.available_seats > 0:
+        flash('该车次还有余票，无需候补', 'warning')
+        return redirect(url_for('book', train_id=train_id))
+    
+    if form.validate_on_submit():
+        existing_wait = WaitListOrder.query.filter_by(
+            train_id=train_id,
+            passenger_id=form.passenger_id.data,
+            status='等待中'
+        ).first()
+        
+        if existing_wait:
+            flash('您已在该车次的候补列表中', 'warning')
+            return redirect(url_for('waitlist_orders'))
+        
+        max_priority = db.session.query(db.func.max(WaitListOrder.priority)).filter_by(train_id=train_id).scalar() or 0
+        
+        wait_no = f"WL{datetime.now().strftime('%Y%m%d%H%M%S')}"
+        wait_order = WaitListOrder(
+            wait_no=wait_no,
+            user_id=1,
+            train_id=train_id,
+            passenger_name=form.passenger_name.data,
+            passenger_id=form.passenger_id.data,
+            priority=max_priority + 1
+        )
+        
+        db.session.add(wait_order)
+        db.session.commit()
+        
+        flash(f'候补成功！候补号：{wait_no}', 'success')
+        return redirect(url_for('waitlist_orders'))
+    
+    wait_count = WaitListOrder.query.filter_by(train_id=train_id, status='等待中').count()
+    
+    return render_template('waitlist.html', form=form, train=train, wait_count=wait_count)
+
+
+@app.route('/waitlist_orders')
+def waitlist_orders():
+    waitlist_orders = WaitListOrder.query.order_by(WaitListOrder.create_time.desc()).all()
+    return render_template('waitlist_orders.html', waitlist_orders=waitlist_orders)
+
+
+@app.route('/api/cancel_waitlist/<int:wait_id>', methods=['POST'])
+def cancel_waitlist(wait_id):
+    wait_order = WaitListOrder.query.get_or_404(wait_id)
+    
+    if wait_order.status != '等待中':
+        return jsonify({'success': False, 'message': '只能取消等待中的候补'})
+    
+    wait_order.status = '已取消'
+    wait_order.processed_time = datetime.utcnow()
+    
+    lower_priority_orders = WaitListOrder.query.filter(
+        WaitListOrder.train_id == wait_order.train_id,
+        WaitListOrder.priority > wait_order.priority,
+        WaitListOrder.status == '等待中'
+    ).all()
+    
+    for order in lower_priority_orders:
+        order.priority -= 1
+    
+    db.session.commit()
+    return jsonify({'success': True, 'message': '候补已取消'})
+
+
+@app.route('/refund/<int:order_id>', methods=['GET', 'POST'])
+def refund(order_id):
+    order = Order.query.get_or_404(order_id)
+    
+    if order.status != '已支付':
+        flash('该订单无法退票', 'danger')
+        return redirect(url_for('order_detail', order_id=order_id))
+    
+    hours_before_departure = 24
+    if hours_before_departure >= 24:
+        refund_rate = 1.0
+        refund_desc = '全额退款'
+    elif hours_before_departure >= 8:
+        refund_rate = 0.95
+        refund_desc = '95%退款（距发车8-24小时）'
+    elif hours_before_departure >= 2:
+        refund_rate = 0.90
+        refund_desc = '90%退款（距发车2-8小时）'
+    else:
+        refund_rate = 0.80
+        refund_desc = '80%退款（距发车不足2小时）'
+    
+    refund_amount = round(order.total_price * refund_rate, 2)
+    
+    if request.method == 'POST':
+        order.status = '已退票'
+        order.refund_time = datetime.utcnow()
+        order.refund_amount = refund_amount
+        
+        train = Train.query.get(order.train_id)
+        train.available_seats += 1
+        
+        process_wait_list(train.id)
+        db.session.commit()
+        
+        flash(f'退票成功！退款金额：¥{refund_amount}', 'success')
+        return redirect(url_for('order_detail', order_id=order_id))
+    
+    return render_template('refund.html', order=order, refund_amount=refund_amount, refund_desc=refund_desc)
+
+
+@app.route('/change/<int:order_id>', methods=['GET', 'POST'])
+def change_train(order_id):
+    order = Order.query.get_or_404(order_id)
+    
+    if order.status != '已支付':
+        flash('该订单无法改签', 'danger')
+        return redirect(url_for('order_detail', order_id=order_id))
+    
+    form = ChangeTrainForm()
+    
+    original_train = Train.query.get(order.train_id)
+    
+    available_trains = Train.query.filter(
+        Train.start_station == original_train.start_station,
+        Train.end_station == original_train.end_station,
+        Train.id != original_train.id,
+        Train.available_seats > 0
+    ).all()
+    
+    form.new_train_id.choices = [(t.id, f'{t.train_no} ({t.start_station}->{t.end_station}) - ¥{t.price}') for t in available_trains]
+    
+    if form.validate_on_submit():
+        new_train = Train.query.get(form.new_train_id.data)
+        
+        if not new_train or new_train.available_seats <= 0:
+            flash('选择的车次无余票', 'danger')
+            return redirect(url_for('change_train', order_id=order_id))
+        
+        price_diff = new_train.price - original_train.price
+        new_seat_no = f"{new_train.total_seats - new_train.available_seats + 1:03d}"
+        new_order_no = f"ORD{datetime.now().strftime('%Y%m%d%H%M%S')}"
+        
+        new_order = Order(
+            order_no=new_order_no,
+            user_id=order.user_id,
+            train_id=new_train.id,
+            seat_no=new_seat_no,
+            passenger_name=order.passenger_name,
+            passenger_id=order.passenger_id,
+            total_price=new_train.price,
+            changed_from_id=order.id,
+            original_price=original_train.price
+        )
+        
+        order.status = '已改签'
+        order.changed_to_id = new_order.id
+        order.refund_amount = max(0, -price_diff) if price_diff < 0 else 0
+        
+        original_train.available_seats += 1
+        new_train.available_seats -= 1
+        
+        process_wait_list(original_train.id)
+        
+        db.session.add(new_order)
+        db.session.commit()
+        
+        if price_diff > 0:
+            flash(f'改签成功！需补差价：¥{price_diff}', 'success')
+        elif price_diff < 0:
+            flash(f'改签成功！退还差价：¥{abs(price_diff)}', 'success')
+        else:
+            flash('改签成功！', 'success')
+        
+        return redirect(url_for('order_detail', order_id=new_order.id))
+    
+    return render_template('change.html', form=form, order=order, original_train=original_train)
+
+
+@app.route('/api/waitlist_status/<int:train_id>')
+def waitlist_status(train_id):
+    wait_count = WaitListOrder.query.filter_by(train_id=train_id, status='等待中').count()
+    train = Train.query.get_or_404(train_id)
+    
+    return jsonify({
+        'success': True,
+        'available_seats': train.available_seats,
+        'waitlist_count': wait_count,
+        'can_book': train.available_seats > 0
+    })
 
 
 def init_db():
@@ -327,8 +594,16 @@ def init_db():
         print('默认用户：admin / admin123')
 
 
-with app.app_context():
-    init_db()
+def try_init_db():
+    try:
+        with app.app_context():
+            init_db()
+        print('数据库初始化成功！')
+    except Exception as e:
+        print(f'数据库初始化警告: {e}')
+        print('尝试继续启动应用...')
+
+try_init_db()
 
 if __name__ == '__main__':
     app.run(debug=True, host='127.0.0.1', port=5001)

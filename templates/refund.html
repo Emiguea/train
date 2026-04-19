@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+
+{% block title %}申请退票 - 火车售票管理系统{% endblock %}
+
+{% block page_header %}
+<div class="page-header">
+    <div class="container">
+        <div class="row align-items-center">
+            <div class="col-md-8">
+                <h2 class="page-title">
+                    <i class="bi bi-arrow-return-left me-2"></i>申请退票
+                </h2>
+                <p class="page-subtitle mb-0">确认退票信息并完成退票</p>
+            </div>
+            <div class="col-md-4 text-md-end">
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb mb-0 justify-content-md-end">
+                        <li class="breadcrumb-item"><a href="{{ url_for('index') }}">首页</a></li>
+                        <li class="breadcrumb-item"><a href="{{ url_for('orders') }}">我的订单</a></li>
+                        <li class="breadcrumb-item active">申请退票</li>
+                    </ol>
+                </nav>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card mb-4">
+            <div class="card-header bg-danger text-white">
+                <h5 class="mb-0">
+                    <i class="bi bi-exclamation-triangle"></i> 退票确认
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="alert alert-warning">
+                    <h6 class="alert-heading">
+                        <i class="bi bi-info-circle-fill me-1"></i>退票规则
+                    </h6>
+                    <ul class="mb-0 small">
+                        <li>距发车24小时以上：<strong>全额退款</strong></li>
+                        <li>距发车8-24小时：<strong>95%退款</strong></li>
+                        <li>距发车2-8小时：<strong>90%退款</strong></li>
+                        <li>距发车2小时以内：<strong>80%退款</strong></li>
+                    </ul>
+                </div>
+
+                <div class="row mb-4">
+                    <div class="col-md-6">
+                        <h6 class="text-muted-custom mb-2">订单信息</h6>
+                        <table class="table table-sm table-borderless">
+                            <tr>
+                                <td width="40%" class="text-muted-custom">订单号</td>
+                                <td><strong>{{ order.order_no }}</strong></td>
+                            </tr>
+                            <tr>
+                                <td class="text-muted-custom">车次</td>
+                                <td><strong>{{ order.train.train_no }}</strong></td>
+                            </tr>
+                            <tr>
+                                <td class="text-muted-custom">出发日期</td>
+                                <td><strong>{{ order.train.date.strftime('%Y-%m-%d') }}</strong></td>
+                            </tr>
+                            <tr>
+                                <td class="text-muted-custom">乘客</td>
+                                <td><strong>{{ order.passenger_name }}</strong></td>
+                            </tr>
+                            <tr>
+                                <td class="text-muted-custom">座位号</td>
+                                <td><strong>{{ order.seat_no }}</strong></td>
+                            </tr>
+                        </table>
+                    </div>
+                    <div class="col-md-6">
+                        <h6 class="text-muted-custom mb-2">车次信息</h6>
+                        <div class="station-info mb-3">
+                            <div class="text-center">
+                                <div class="time">{{ order.train.departure_time.strftime('%H:%M') }}</div>
+                                <div class="station-name">{{ order.train.start_station }}</div>
+                            </div>
+                            <div class="text-center px-3">
+                                <div class="duration">{{ order.train.duration }}</div>
+                                <div class="arrow-separator"><i class="bi bi-arrow-right"></i></div>
+                            </div>
+                            <div class="text-center">
+                                <div class="time">{{ order.train.arrival_time.strftime('%H:%M') }}</div>
+                                <div class="station-name">{{ order.train.end_station }}</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card bg-light">
+                    <div class="card-body">
+                        <div class="row text-center">
+                            <div class="col-md-4">
+                                <div class="text-muted-custom small mb-1">原票价</div>
+                                <div class="price">{{ order.total_price }}</div>
+                            </div>
+                            <div class="col-md-1 d-flex align-items-center justify-content-center">
+                                <i class="bi bi-dash text-muted-custom h4"></i>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="text-muted-custom small mb-1">手续费 ({{ refund_desc }})</div>
+                                <div class="h4 text-danger">
+                                    ¥{{ "%.2f"|format(order.total_price - refund_amount) }}
+                                </div>
+                            </div>
+                            <div class="col-md-1 d-flex align-items-center justify-content-center">
+                                <i class="bi bi-equals text-muted-custom h4"></i>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="text-muted-custom small mb-1">退款金额</div>
+                                <div class="h4 text-success">
+                                    <i class="bi bi-currency-yen"></i>{{ "%.2f"|format(refund_amount) }}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="alert alert-danger">
+            <h6 class="alert-heading">
+                <i class="bi bi-exclamation-circle-fill me-1"></i>注意事项
+            </h6>
+            <ul class="mb-0 small">
+                <li>退票后，车票将被收回并返回余票池</li>
+                <li>如有候补乘客，系统将按顺序自动分配</li>
+                <li>退款将原路返回（演示系统仅记录）</li>
+                <li>退票后不可撤销，请谨慎操作</li>
+            </ul>
+        </div>
+
+        <form method="POST" id="refundForm">
+            <div class="d-grid gap-2">
+                <button type="button" class="btn btn-danger btn-lg" id="confirmRefundBtn">
+                    <i class="bi bi-arrow-return-left me-1"></i> 确认退票
+                </button>
+                <a href="{{ url_for('order_detail', order_id=order.id) }}" class="btn btn-outline-secondary btn-lg">
+                    <i class="bi bi-arrow-left me-1"></i> 返回订单详情
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    $(document).ready(function() {
+        $('#confirmRefundBtn').on('click', function() {
+            var confirmed = confirm(
+                '确认要退票吗？\n\n' +
+                '订单号：{{ order.order_no }}\n' +
+                '乘客：{{ order.passenger_name }}\n' +
+                '退款金额：¥{{ "%.2f"|format(refund_amount) }}\n\n' +
+                '退票后不可撤销！'
+            );
+            
+            if (confirmed) {
+                $('#refundForm').submit();
+            }
+        });
+    });
+</script>
+{% endblock %}
