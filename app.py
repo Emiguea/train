@@ -1,4 +1,6 @@
 import os
+import time
+import random
 from flask import Flask, render_template, request, jsonify, redirect, url_for, flash
 from flask_sqlalchemy import SQLAlchemy
 from flask_wtf import FlaskForm
@@ -6,7 +8,7 @@ from wtforms import StringField, DateField, SelectField, SubmitField, PasswordFi
 from wtforms.validators import DataRequired, Length
 from datetime import datetime, date, time
 from werkzeug.security import generate_password_hash, check_password_hash
-from sqlalchemy import text
+from sqlalchemy import text, exc
 
 basedir = os.path.abspath(os.path.dirname(__file__))
 
@@ -17,6 +19,28 @@ app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 app.config['SQLALCHEMY_ECHO'] = False
 
 db = SQLAlchemy(app)
+
+ORDER_NO_ATTEMPTS = 5
+
+
+def generate_order_no(prefix='ORD', suffix=None):
+    """
+    生成唯一订单号
+    
+    格式：前缀 + 毫秒时间戳 + 3位随机数 [+ 可选后缀]
+    示例：ORD1713520245123891, ORD1713520245123891_W123
+    
+    特点：
+    1. 毫秒级时间戳（13位）- 比秒精确1000倍
+    2. 3位随机数 - 同一毫秒内可区分1000个订单
+    3. 可选后缀 - 用于进一步降低冲突概率（如候补订单ID）
+    """
+    timestamp_ms = int(time.time() * 1000)
+    random_num = random.randint(100, 999)
+    base = f"{prefix}{timestamp_ms}{random_num}"
+    if suffix:
+        return f"{base}_{suffix}"
+    return base
 
 
 class User(db.Model):
@@ -257,46 +281,55 @@ def book(train_id):
     form = BookForm()
     
     if form.validate_on_submit():
-        try:
-            result = db.session.execute(
-                text("""
-                    UPDATE train 
-                    SET available_seats = available_seats - 1 
-                    WHERE id = :train_id AND available_seats > 0
-                """),
-                {"train_id": train_id}
-            )
-            db.session.flush()
-            
-            if result.rowcount == 0:
+        for attempt in range(ORDER_NO_ATTEMPTS):
+            try:
+                result = db.session.execute(
+                    text("""
+                        UPDATE train 
+                        SET available_seats = available_seats - 1 
+                        WHERE id = :train_id AND available_seats > 0
+                    """),
+                    {"train_id": train_id}
+                )
+                db.session.flush()
+                
+                if result.rowcount == 0:
+                    db.session.rollback()
+                    flash('余票不足，无法预订', 'danger')
+                    return redirect(url_for('index'))
+                
+                updated_train = Train.query.get(train_id)
+                order_no = generate_order_no('ORD')
+                seat_no = f"{updated_train.total_seats - updated_train.available_seats:03d}"
+                
+                order = Order(
+                    order_no=order_no,
+                    user_id=1,
+                    train_id=train_id,
+                    seat_no=seat_no,
+                    passenger_name=form.passenger_name.data,
+                    passenger_id=form.passenger_id.data,
+                    total_price=updated_train.price
+                )
+                
+                db.session.add(order)
+                db.session.commit()
+                
+                flash(f'预订成功！订单号：{order_no}', 'success')
+                return redirect(url_for('orders'))
+                
+            except exc.IntegrityError:
                 db.session.rollback()
-                flash('余票不足，无法预订', 'danger')
+                if attempt == ORDER_NO_ATTEMPTS - 1:
+                    flash('预订失败，请稍后重试', 'danger')
+                    return redirect(url_for('index'))
+            except Exception as e:
+                db.session.rollback()
+                flash(f'预订失败：{str(e)}', 'danger')
                 return redirect(url_for('index'))
-            
-            updated_train = Train.query.get(train_id)
-            order_no = f"ORD{datetime.now().strftime('%Y%m%d%H%M%S')}{train_id}"
-            seat_no = f"{updated_train.total_seats - updated_train.available_seats:03d}"
-            
-            order = Order(
-                order_no=order_no,
-                user_id=1,
-                train_id=train_id,
-                seat_no=seat_no,
-                passenger_name=form.passenger_name.data,
-                passenger_id=form.passenger_id.data,
-                total_price=updated_train.price
-            )
-            
-            db.session.add(order)
-            db.session.commit()
-            
-            flash(f'预订成功！订单号：{order_no}', 'success')
-            return redirect(url_for('orders'))
-            
-        except Exception as e:
-            db.session.rollback()
-            flash(f'预订失败：{str(e)}', 'danger')
-            return redirect(url_for('index'))
+        
+        flash('预订失败，请稍后重试', 'danger')
+        return redirect(url_for('index'))
     
     return render_template('book.html', form=form, train=train)
 
@@ -373,25 +406,35 @@ def process_wait_list(train_id):
             break
         
         train = Train.query.get(train_id)
-        order_no = f"ORD{datetime.now().strftime('%Y%m%d%H%M%S')}{train_id}{wait_order.id}"
+        order_no = generate_order_no('ORD', f'W{wait_order.id}')
         seat_no = f"{train.total_seats - train.available_seats:03d}"
         
-        new_order = Order(
-            order_no=order_no,
-            user_id=wait_order.user_id,
-            train_id=train_id,
-            seat_no=seat_no,
-            passenger_name=wait_order.passenger_name,
-            passenger_id=wait_order.passenger_id,
-            total_price=train.price
-        )
-        
-        wait_order.status = '已成功'
-        wait_order.processed_time = datetime.utcnow()
-        
-        db.session.add(new_order)
-        db.session.flush()
-        wait_order.related_order_id = new_order.id
+        for attempt in range(ORDER_NO_ATTEMPTS):
+            try:
+                new_order = Order(
+                    order_no=order_no,
+                    user_id=wait_order.user_id,
+                    train_id=train_id,
+                    seat_no=seat_no,
+                    passenger_name=wait_order.passenger_name,
+                    passenger_id=wait_order.passenger_id,
+                    total_price=train.price
+                )
+                
+                wait_order.status = '已成功'
+                wait_order.processed_time = datetime.utcnow()
+                
+                db.session.add(new_order)
+                db.session.flush()
+                wait_order.related_order_id = new_order.id
+                break
+            except exc.IntegrityError:
+                db.session.rollback()
+                if attempt == ORDER_NO_ATTEMPTS - 1:
+                    wait_order.status = '等待中'
+                    db.session.flush()
+                    break
+                order_no = generate_order_no('ORD', f'W{wait_order.id}')
 
 
 @app.route('/waitlist/<int:train_id>', methods=['GET', 'POST'])
@@ -536,75 +579,84 @@ def change_train(order_id):
     form.new_train_id.choices = [(t.id, f'{t.train_no} ({t.start_station}->{t.end_station}) - ¥{t.price}') for t in available_trains]
     
     if form.validate_on_submit():
-        try:
-            new_train_id = form.new_train_id.data
-            new_train = Train.query.get(new_train_id)
-            
-            if not new_train:
-                flash('选择的车次不存在', 'danger')
-                return redirect(url_for('change_train', order_id=order_id))
-            
-            deduct_result = db.session.execute(
-                text("""
-                    UPDATE train 
-                    SET available_seats = available_seats - 1 
-                    WHERE id = :train_id AND available_seats > 0
-                """),
-                {"train_id": new_train_id}
-            )
-            db.session.flush()
-            
-            if deduct_result.rowcount == 0:
+        for attempt in range(ORDER_NO_ATTEMPTS):
+            try:
+                new_train_id = form.new_train_id.data
+                new_train = Train.query.get(new_train_id)
+                
+                if not new_train:
+                    flash('选择的车次不存在', 'danger')
+                    return redirect(url_for('change_train', order_id=order_id))
+                
+                deduct_result = db.session.execute(
+                    text("""
+                        UPDATE train 
+                        SET available_seats = available_seats - 1 
+                        WHERE id = :train_id AND available_seats > 0
+                    """),
+                    {"train_id": new_train_id}
+                )
+                db.session.flush()
+                
+                if deduct_result.rowcount == 0:
+                    db.session.rollback()
+                    flash('选择的车次无余票', 'danger')
+                    return redirect(url_for('change_train', order_id=order_id))
+                
+                new_train = Train.query.get(new_train_id)
+                original_train = Train.query.get(order.train_id)
+                
+                price_diff = new_train.price - original_train.price
+                new_seat_no = f"{new_train.total_seats - new_train.available_seats:03d}"
+                new_order_no = generate_order_no('ORD', f'C{order.id}')
+                
+                new_order = Order(
+                    order_no=new_order_no,
+                    user_id=order.user_id,
+                    train_id=new_train_id,
+                    seat_no=new_seat_no,
+                    passenger_name=order.passenger_name,
+                    passenger_id=order.passenger_id,
+                    total_price=new_train.price,
+                    changed_from_id=order.id,
+                    original_price=original_train.price
+                )
+                
+                order.status = '已改签'
+                order.changed_to_id = new_order.id
+                order.refund_amount = max(0, -price_diff) if price_diff < 0 else 0
+                
+                db.session.execute(
+                    text("UPDATE train SET available_seats = available_seats + 1 WHERE id = :train_id"),
+                    {"train_id": original_train.id}
+                )
+                
+                process_wait_list(original_train.id)
+                
+                db.session.add(new_order)
+                db.session.commit()
+                
+                if price_diff > 0:
+                    flash(f'改签成功！需补差价：¥{price_diff}', 'success')
+                elif price_diff < 0:
+                    flash(f'改签成功！退还差价：¥{abs(price_diff)}', 'success')
+                else:
+                    flash('改签成功！', 'success')
+                
+                return redirect(url_for('order_detail', order_id=new_order.id))
+                
+            except exc.IntegrityError:
                 db.session.rollback()
-                flash('选择的车次无余票', 'danger')
+                if attempt == ORDER_NO_ATTEMPTS - 1:
+                    flash('改签失败，请稍后重试', 'danger')
+                    return redirect(url_for('change_train', order_id=order_id))
+            except Exception as e:
+                db.session.rollback()
+                flash(f'改签失败：{str(e)}', 'danger')
                 return redirect(url_for('change_train', order_id=order_id))
-            
-            new_train = Train.query.get(new_train_id)
-            original_train = Train.query.get(order.train_id)
-            
-            price_diff = new_train.price - original_train.price
-            new_seat_no = f"{new_train.total_seats - new_train.available_seats:03d}"
-            new_order_no = f"ORD{datetime.now().strftime('%Y%m%d%H%M%S')}{order.id}"
-            
-            new_order = Order(
-                order_no=new_order_no,
-                user_id=order.user_id,
-                train_id=new_train_id,
-                seat_no=new_seat_no,
-                passenger_name=order.passenger_name,
-                passenger_id=order.passenger_id,
-                total_price=new_train.price,
-                changed_from_id=order.id,
-                original_price=original_train.price
-            )
-            
-            order.status = '已改签'
-            order.changed_to_id = new_order.id
-            order.refund_amount = max(0, -price_diff) if price_diff < 0 else 0
-            
-            db.session.execute(
-                text("UPDATE train SET available_seats = available_seats + 1 WHERE id = :train_id"),
-                {"train_id": original_train.id}
-            )
-            
-            process_wait_list(original_train.id)
-            
-            db.session.add(new_order)
-            db.session.commit()
-            
-            if price_diff > 0:
-                flash(f'改签成功！需补差价：¥{price_diff}', 'success')
-            elif price_diff < 0:
-                flash(f'改签成功！退还差价：¥{abs(price_diff)}', 'success')
-            else:
-                flash('改签成功！', 'success')
-            
-            return redirect(url_for('order_detail', order_id=new_order.id))
-            
-        except Exception as e:
-            db.session.rollback()
-            flash(f'改签失败：{str(e)}', 'danger')
-            return redirect(url_for('change_train', order_id=order_id))
+        
+        flash('改签失败，请稍后重试', 'danger')
+        return redirect(url_for('change_train', order_id=order_id))
     
     return render_template('change.html', form=form, order=order, original_train=original_train)
 
