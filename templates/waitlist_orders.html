@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+
+{% block title %}我的候补 - 火车售票管理系统{% endblock %}
+
+{% block page_header %}
+<div class="page-header">
+    <div class="container">
+        <div class="row align-items-center">
+            <div class="col-md-8">
+                <h2 class="page-title">
+                    <i class="bi bi-hourglass-split me-2"></i>我的候补
+                </h2>
+                <p class="page-subtitle mb-0">查看和管理您的候补订单</p>
+            </div>
+            <div class="col-md-4 text-md-end">
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb mb-0 justify-content-md-end">
+                        <li class="breadcrumb-item"><a href="{{ url_for('index') }}">首页</a></li>
+                        <li class="breadcrumb-item active">我的候补</li>
+                    </ol>
+                </nav>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+{% if waitlist_orders %}
+    <div class="card mb-4">
+        <div class="card-body py-3">
+            <div class="d-flex justify-content-between align-items-center">
+                <span>
+                    <i class="bi bi-info-circle-fill text-primary me-2"></i>
+                    共 <strong class="text-primary">{{ waitlist_orders|length }}</strong> 个候补订单
+                </span>
+                <a href="{{ url_for('index') }}" class="btn btn-outline-primary btn-sm">
+                    <i class="bi bi-search me-1"></i>继续查询
+                </a>
+            </div>
+        </div>
+    </div>
+    
+    {% for wait in waitlist_orders %}
+    <div class="card mb-3">
+        <div class="card-body">
+            <div class="d-flex justify-content-between align-items-start mb-3">
+                <div>
+                    <h5 class="mb-1">
+                        <i class="bi bi-train-front text-primary me-1"></i>{{ wait.train.train_no }}
+                    </h5>
+                    <small class="text-muted-custom">候补号：{{ wait.wait_no }}</small>
+                </div>
+                <div>
+                    {% if wait.status == '等待中' %}
+                        <span class="order-status status-pending">
+                            <i class="bi bi-hourglass-split me-1"></i>等待中
+                        </span>
+                    {% elif wait.status == '已成功' %}
+                        <span class="order-status status-paid">
+                            <i class="bi bi-check-circle me-1"></i>已成功
+                        </span>
+                    {% elif wait.status == '已取消' %}
+                        <span class="order-status status-cancelled">
+                            <i class="bi bi-x-circle me-1"></i>已取消
+                        </span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="row mb-3">
+                <div class="col-md-6">
+                    <div class="station-info">
+                        <div class="text-center">
+                            <div class="time">{{ wait.train.departure_time.strftime('%H:%M') }}</div>
+                            <div class="station-name">{{ wait.train.start_station }}</div>
+                        </div>
+                        <div class="text-center px-3">
+                            <div class="duration">{{ wait.train.duration }}</div>
+                            <div class="arrow-separator"><i class="bi bi-arrow-right"></i></div>
+                        </div>
+                        <div class="text-center">
+                            <div class="time">{{ wait.train.arrival_time.strftime('%H:%M') }}</div>
+                            <div class="station-name">{{ wait.train.end_station }}</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6 text-md-end">
+                    <div class="price mb-1">{{ wait.train.price }}</div>
+                    <div class="info-badge d-inline-flex">
+                        <i class="bi bi-calendar"></i>{{ wait.train.date.strftime('%Y-%m-%d') }}
+                    </div>
+                </div>
+            </div>
+
+            <div class="row mb-3">
+                <div class="col-md-3">
+                    <small class="text-muted-custom">乘客姓名</small>
+                    <div><strong>{{ wait.passenger_name }}</strong></div>
+                </div>
+                <div class="col-md-3">
+                    <small class="text-muted-custom">身份证号</small>
+                    <div><strong>{{ wait.passenger_id[:6] + '****' + wait.passenger_id[-4:] }}</strong></div>
+                </div>
+                <div class="col-md-3">
+                    <small class="text-muted-custom">候补时间</small>
+                    <div><strong>{{ wait.create_time.strftime('%Y-%m-%d %H:%M') }}</strong></div>
+                </div>
+                {% if wait.status == '等待中' %}
+                <div class="col-md-3">
+                    <small class="text-muted-custom">候补优先级</small>
+                    <div><strong>第 {{ wait.priority }} 位</strong></div>
+                </div>
+                {% endif %}
+            </div>
+
+            {% if wait.status == '等待中' %}
+            <div class="text-end">
+                <button class="btn btn-outline-danger btn-sm cancel-wait-btn" 
+                        data-wait-id="{{ wait.id }}">
+                    <i class="bi bi-x-circle me-1"></i>取消候补
+                </button>
+            </div>
+            {% elif wait.status == '已成功' and wait.related_order %}
+            <div class="text-end">
+                <a href="{{ url_for('order_detail', order_id=wait.related_order.id) }}" 
+                   class="btn btn-outline-primary btn-sm">
+                    <i class="bi bi-eye me-1"></i>查看订单
+                </a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+{% else %}
+    <div class="card">
+        <div class="card-body">
+            <div class="empty-state">
+                <i class="bi bi-hourglass-split"></i>
+                <h4>暂无候补订单</h4>
+                <p>您还没有任何候补订单</p>
+                <a href="{{ url_for('index') }}" class="btn btn-primary">
+                    <i class="bi bi-search me-1"></i>去查询车票
+                </a>
+            </div>
+        </div>
+    </div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    $(document).ready(function() {
+        $('.cancel-wait-btn').on('click', function() {
+            var waitId = $(this).data('wait-id');
+            var btn = $(this);
+            
+            if (!confirm('确定要取消此候补吗？')) {
+                return;
+            }
+            
+            btn.prop('disabled', true).html('<i class="bi bi-hourglass-split me-1"></i>取消中...');
+            
+            $.ajax({
+                url: '/api/cancel_waitlist/' + waitId,
+                method: 'POST',
+                dataType: 'json',
+                success: function(response) {
+                    if (response.success) {
+                        alert('候补已取消');
+                        window.location.reload();
+                    } else {
+                        alert(response.message);
+                        btn.prop('disabled', false).html('<i class="bi bi-x-circle me-1"></i>取消候补');
+                    }
+                },
+                error: function() {
+                    alert('取消失败，请稍后重试');
+                    btn.prop('disabled', false).html('<i class="bi bi-x-circle me-1"></i>取消候补');
+                }
+            });
+        });
+    });
+</script>
+{% endblock %}
