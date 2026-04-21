@@ -674,6 +674,72 @@ def waitlist_status(train_id):
     })
 
 
+@app.route('/orders_filter')
+def orders_filter():
+    status_filter = request.args.get('status', 'all')
+    query = Order.query
+    
+    if status_filter == 'paid':
+        query = query.filter_by(status='已支付')
+    elif status_filter == 'refunded':
+        query = query.filter_by(status='已退票')
+    elif status_filter == 'changed':
+        query = query.filter_by(status='已改签')
+    elif status_filter == 'cancelled':
+        query = query.filter_by(status='已取消')
+    
+    orders = query.order_by(Order.create_time.desc()).all()
+    return render_template('orders.html', orders=orders, status_filter=status_filter)
+
+
+@app.route('/refund_orders')
+def refund_orders():
+    refund_orders = Order.query.filter(
+        Order.status.in_(['已退票', '已改签'])
+    ).order_by(Order.create_time.desc()).all()
+    return render_template('refund_orders.html', orders=refund_orders)
+
+
+@app.route('/api/get_change_history/<int:order_id>')
+def get_change_history(order_id):
+    order = Order.query.get_or_404(order_id)
+    
+    history = []
+    
+    if order.changed_from_id:
+        from_order = Order.query.get(order.changed_from_id)
+        if from_order:
+            history.append({
+                'type': 'from',
+                'order_no': from_order.order_no,
+                'train_no': from_order.train.train_no,
+                'date': from_order.train.date.strftime('%Y-%m-%d'),
+                'price': from_order.total_price
+            })
+    
+    if order.changed_to_id:
+        to_order = Order.query.get(order.changed_to_id)
+        if to_order:
+            history.append({
+                'type': 'to',
+                'order_no': to_order.order_no,
+                'train_no': to_order.train.train_no,
+                'date': to_order.train.date.strftime('%Y-%m-%d'),
+                'price': to_order.total_price
+            })
+    
+    return jsonify({
+        'success': True,
+        'history': history,
+        'current': {
+            'order_no': order.order_no,
+            'status': order.status,
+            'refund_amount': order.refund_amount,
+            'refund_time': order.refund_time.strftime('%Y-%m-%d %H:%M') if order.refund_time else None
+        }
+    })
+
+
 def init_db():
     db.create_all()
     

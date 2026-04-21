@@ -29,14 +29,46 @@
 {% if orders %}
     <div class="card mb-4">
         <div class="card-body py-3">
-            <div class="d-flex justify-content-between align-items-center">
-                <span>
+            <div class="d-flex flex-wrap justify-content-between align-items-center">
+                <div class="mb-2 mb-md-0">
                     <i class="bi bi-info-circle-fill text-primary me-2"></i>
                     共 <strong class="text-primary">{{ orders|length }}</strong> 个订单
-                </span>
-                <a href="{{ url_for('index') }}" class="btn btn-outline-primary btn-sm">
-                    <i class="bi bi-search me-1"></i>继续购票
-                </a>
+                    {% if status_filter and status_filter != 'all' %}
+                    <span class="badge bg-secondary ms-2">
+                        {% if status_filter == 'paid' %}已支付
+                        {% elif status_filter == 'refunded' %}已退票
+                        {% elif status_filter == 'changed' %}已改签
+                        {% elif status_filter == 'cancelled' %}已取消
+                        {% endif %}
+                    </span>
+                    {% endif %}
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <div class="btn-group btn-group-sm" role="group">
+                        <a href="{{ url_for('orders') }}" 
+                           class="btn btn-outline-primary {% if not status_filter or status_filter == 'all' %}active{% endif %}">
+                            全部
+                        </a>
+                        <a href="{{ url_for('orders_filter', status='paid') }}" 
+                           class="btn btn-outline-primary {% if status_filter == 'paid' %}active{% endif %}">
+                            已支付
+                        </a>
+                        <a href="{{ url_for('orders_filter', status='refunded') }}" 
+                           class="btn btn-outline-primary {% if status_filter == 'refunded' %}active{% endif %}">
+                            已退票
+                        </a>
+                        <a href="{{ url_for('orders_filter', status='changed') }}" 
+                           class="btn btn-outline-primary {% if status_filter == 'changed' %}active{% endif %}">
+                            已改签
+                        </a>
+                    </div>
+                    <a href="{{ url_for('refund_orders') }}" class="btn btn-outline-danger btn-sm">
+                        <i class="bi bi-arrow-return-left me-1"></i>退换票记录
+                    </a>
+                    <a href="{{ url_for('index') }}" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-search me-1"></i>继续购票
+                    </a>
+                </div>
             </div>
         </div>
     </div>
