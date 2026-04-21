@@ -740,8 +740,36 @@ def get_change_history(order_id):
     })
 
 
+def migrate_db():
+    """处理数据库迁移，添加缺失的列"""
+    try:
+        from sqlalchemy import inspect
+        inspector = inspect(db.engine)
+        
+        if 'user' in inspector.get_table_names():
+            columns = [col['name'] for col in inspector.get_columns('user')]
+            if 'password_hash' not in columns:
+                print('正在添加 password_hash 列到 user 表...')
+                db.session.execute(text('ALTER TABLE user ADD COLUMN password_hash VARCHAR(256)'))
+                db.session.commit()
+                print('password_hash 列添加成功！')
+                
+                print('正在为现有用户设置密码哈希...')
+                users = User.query.all()
+                for user in users:
+                    if not user.password_hash and user.password:
+                        user.set_password(user.password)
+                db.session.commit()
+                print(f'已为 {len(users)} 个用户设置密码哈希！')
+    except Exception as e:
+        print(f'数据库迁移警告: {e}')
+        db.session.rollback()
+
+
 def init_db():
     db.create_all()
+    
+    migrate_db()
     
     if Train.query.count() == 0:
         test_trains = [
@@ -790,15 +818,44 @@ def init_db():
 
 
 def try_init_db():
+    db_path = os.path.join(basedir, 'train_ticket.db')
+    
+    if os.path.exists(db_path):
+        print(f'数据库已存在: {db_path}')
+        
+        try:
+            from sqlalchemy import create_engine, inspect
+            temp_engine = create_engine(f'sqlite:///{db_path}')
+            inspector = inspect(temp_engine)
+            
+            if 'user' in inspector.get_table_names():
+                columns = [col['name'] for col in inspector.get_columns('user')]
+                if 'password_hash' not in columns:
+                    print('警告：数据库缺少 password_hash 列')
+                    print('登录时将使用明文密码比较（向后兼容）')
+                    print('如需使用密码哈希，请删除 train_ticket.db 后重启应用')
+                else:
+                    print('数据库结构正常')
+            temp_engine.dispose()
+        except Exception as e:
+            print(f'数据库检查警告: {e}')
+    else:
+        print('数据库不存在，将创建新数据库')
+    
     try:
         with app.app_context():
             init_db()
-        print('数据库初始化成功！')
+        print('数据库初始化完成')
     except Exception as e:
         print(f'数据库初始化警告: {e}')
         print('尝试继续启动应用...')
 
-try_init_db()
-
 if __name__ == '__main__':
-    app.run(debug=True, host='127.0.0.1', port=5001)
+    print('='*50)
+    print('火车售票管理系统启动中...')
+    print(f'访问地址: http://127.0.0.1:5001/')
+    print('='*50)
+    
+    try_init_db()
+    
+    app.run(debug=False, host='127.0.0.1', port=5001)
