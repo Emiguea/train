@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+
+{% block title %}候补购票 - 火车售票管理系统{% endblock %}
+
+{% block page_header %}
+<div class="page-header">
+    <div class="container">
+        <div class="row align-items-center">
+            <div class="col-md-8">
+                <h2 class="page-title">
+                    <i class="bi bi-hourglass-split me-2"></i>候补购票
+                </h2>
+                <p class="page-subtitle mb-0">该车次暂无余票，请加入候补列表</p>
+            </div>
+            <div class="col-md-4 text-md-end">
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb mb-0 justify-content-md-end">
+                        <li class="breadcrumb-item"><a href="{{ url_for('index') }}">首页</a></li>
+                        <li class="breadcrumb-item active">候补购票</li>
+                    </ol>
+                </nav>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card mb-4">
+            <div class="card-header bg-warning text-dark">
+                <h5 class="mb-0">
+                    <i class="bi bi-exclamation-triangle"></i> 车次暂无余票
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row align-items-center">
+                    <div class="col-md-3 text-center">
+                        <div class="train-number">{{ train.train_no }}</div>
+                        <div class="train-type">{{ train.train_type }}</div>
+                        <div class="duration mt-1">{{ train.date.strftime('%Y-%m-%d') }}</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="station-info">
+                            <div class="text-center">
+                                <div class="time">{{ train.departure_time.strftime('%H:%M') }}</div>
+                                <div class="station-name">{{ train.start_station }}</div>
+                            </div>
+                            <div class="text-center px-3">
+                                <div class="duration">{{ train.duration }}</div>
+                                <div class="arrow-separator"><i class="bi bi-arrow-right"></i></div>
+                            </div>
+                            <div class="text-center">
+                                <div class="time">{{ train.arrival_time.strftime('%H:%M') }}</div>
+                                <div class="station-name">{{ train.end_station }}</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3 text-end">
+                        <div class="price">{{ train.price }}</div>
+                        <div class="seats none mt-1">
+                            <i class="bi bi-x-circle"></i> 暂无余票
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="alert alert-warning">
+            <h6 class="alert-heading">
+                <i class="bi bi-info-circle-fill me-1"></i>候补说明
+            </h6>
+            <ul class="mb-0 small">
+                <li>当前已有 <strong>{{ wait_count }}</strong> 人在候补队列中</li>
+                <li>当有其他乘客退票时，系统将自动按顺序分配车票</li>
+                <li>您可以随时取消候补</li>
+                <li>候补成功后将自动生成订单</li>
+            </ul>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">
+                    <i class="bi bi-person-plus"></i> 填写候补信息
+                </h5>
+            </div>
+            <div class="card-body">
+                <form method="POST">
+                    {{ form.hidden_tag() }}
+
+                    <div class="mb-4">
+                        <label class="form-label">
+                            <i class="bi bi-person"></i> 乘客姓名
+                        </label>
+                        {{ form.passenger_name(class="form-control", placeholder="请输入乘客真实姓名") }}
+                        {% if form.passenger_name.errors %}
+                            <div class="text-danger small mt-2">
+                                {% for error in form.passenger_name.errors %}
+                                    <i class="bi bi-exclamation-circle"></i> {{ error }}
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label">
+                            <i class="bi bi-credit-card"></i> 身份证号
+                        </label>
+                        {{ form.passenger_id(class="form-control", placeholder="请输入18位身份证号") }}
+                        {% if form.passenger_id.errors %}
+                            <div class="text-danger small mt-2">
+                                {% for error in form.passenger_id.errors %}
+                                    <i class="bi bi-exclamation-circle"></i> {{ error }}
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    <div class="alert alert-info">
+                        <h6 class="alert-heading"><i class="bi bi-info-circle"></i> 候补须知</h6>
+                        <ul class="mb-0 small">
+                            <li>请确保乘客信息与身份证一致</li>
+                            <li>候补队列按先后顺序排列</li>
+                            <li>如有人退票，系统将按顺序自动分配</li>
+                            <li>候补成功后，您可以在"我的订单"中查看</li>
+                        </ul>
+                    </div>
+
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-hourglass-split me-1"></i> 确认加入候补
+                        </button>
+                        <a href="{{ url_for('index') }}" class="btn btn-outline-secondary">
+                            <i class="bi bi-arrow-left me-1"></i> 返回查询
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

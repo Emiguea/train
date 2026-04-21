@@ -1,0 +1,225 @@
+{% extends "base.html" %}
+
+{% block title %}申请改签 - 火车售票管理系统{% endblock %}
+
+{% block page_header %}
+<div class="page-header">
+    <div class="container">
+        <div class="row align-items-center">
+            <div class="col-md-8">
+                <h2 class="page-title">
+                    <i class="bi bi-arrow-left-right me-2"></i>申请改签
+                </h2>
+                <p class="page-subtitle mb-0">选择新车次完成改签</p>
+            </div>
+            <div class="col-md-4 text-md-end">
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb mb-0 justify-content-md-end">
+                        <li class="breadcrumb-item"><a href="{{ url_for('index') }}">首页</a></li>
+                        <li class="breadcrumb-item"><a href="{{ url_for('orders') }}">我的订单</a></li>
+                        <li class="breadcrumb-item active">申请改签</li>
+                    </ol>
+                </nav>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card mb-4">
+            <div class="card-header bg-info text-white">
+                <h5 class="mb-0">
+                    <i class="bi bi-info-circle"></i> 当前订单信息
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <table class="table table-sm table-borderless">
+                            <tr>
+                                <td width="40%" class="text-muted-custom">订单号</td>
+                                <td><strong>{{ order.order_no }}</strong></td>
+                            </tr>
+                            <tr>
+                                <td class="text-muted-custom">乘客</td>
+                                <td><strong>{{ order.passenger_name }}</strong></td>
+                            </tr>
+                            <tr>
+                                <td class="text-muted-custom">座位号</td>
+                                <td><strong>{{ order.seat_no }}</strong></td>
+                            </tr>
+                        </table>
+                    </div>
+                    <div class="col-md-6">
+                        <h6 class="text-muted-custom mb-2">原车次</h6>
+                        <div class="station-info">
+                            <div class="text-center">
+                                <div class="time">{{ original_train.departure_time.strftime('%H:%M') }}</div>
+                                <div class="station-name">{{ original_train.start_station }}</div>
+                            </div>
+                            <div class="text-center px-3">
+                                <div class="duration">{{ original_train.duration }}</div>
+                                <div class="arrow-separator"><i class="bi bi-arrow-right"></i></div>
+                            </div>
+                            <div class="text-center">
+                                <div class="time">{{ original_train.arrival_time.strftime('%H:%M') }}</div>
+                                <div class="station-name">{{ original_train.end_station }}</div>
+                            </div>
+                        </div>
+                        <div class="text-center mt-2">
+                            <span class="train-number">{{ original_train.train_no }}</span>
+                            <span class="text-muted-custom mx-2">|</span>
+                            <span class="price">{{ original_train.price }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="alert alert-info">
+            <h6 class="alert-heading">
+                <i class="bi bi-info-circle-fill me-1"></i>改签规则
+            </h6>
+            <ul class="mb-0 small">
+                <li>改签只能选择相同出发站和到达站的车次</li>
+                <li>新车次票价高于原价：需补差价</li>
+                <li>新车次票价低于原价：退还差价</li>
+                <li>改签后原订单将被标记为"已改签"</li>
+                <li>改签后的新订单可以继续改签或退票</li>
+            </ul>
+        </div>
+
+        <form method="POST">
+            {{ form.hidden_tag() }}
+
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0">
+                        <i class="bi bi-arrow-left-right"></i> 选择新车次
+                    </h5>
+                </div>
+                <div class="card-body">
+                    {% if form.new_train_id.choices %}
+                        {% for choice in form.new_train_id.choices %}
+                            {% set train_id = choice[0] %}
+                            <div class="card mb-3 train-select-card" data-train-id="{{ train_id }}">
+                                <div class="card-body py-3">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="radio" name="new_train_id" 
+                                               id="train_{{ train_id }}" value="{{ train_id }}"
+                                               {% if loop.first %}checked{% endif %}>
+                                        <label class="form-check-label w-100" for="train_{{ train_id }}">
+                                            <div class="row align-items-center">
+                                                <div class="col-md-2">
+                                                    <div class="train-number">{{ choice[1].split(' ')[0] }}</div>
+                                                </div>
+                                                <div class="col-md-7">
+                                                    <div class="station-info">
+                                                        <div class="text-center">
+                                                            <div class="time">{{ choice[1].split('(')[1].split('-')[0] }}</div>
+                                                            <div class="station-name small">{{ original_train.start_station }}</div>
+                                                        </div>
+                                                        <div class="text-center">
+                                                            <i class="bi bi-arrow-right text-primary"></i>
+                                                        </div>
+                                                        <div class="text-center">
+                                                            <div class="time">{{ choice[1].split('->')[1].split(')')[0] }}</div>
+                                                            <div class="station-name small">{{ original_train.end_station }}</div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                <div class="col-md-3 text-end">
+                                                    <div class="price">{{ choice[1].split('¥')[1] }}</div>
+                                                </div>
+                                            </div>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="text-center py-5">
+                            <i class="bi bi-train-front display-4 text-muted-custom mb-3"></i>
+                            <h5 class="text-muted-custom">暂无可用车次</h5>
+                            <p class="text-muted-custom">没有找到相同出发站和到达站的其他可用车次</p>
+                            <a href="{{ url_for('order_detail', order_id=order.id) }}" 
+                               class="btn btn-outline-secondary">
+                                <i class="bi bi-arrow-left me-1"></i>返回订单详情
+                            </a>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            {% if form.new_train_id.choices %}
+            <div class="d-grid gap-2">
+                <button type="submit" class="btn btn-primary btn-lg" id="changeBtn">
+                    <i class="bi bi-arrow-left-right me-1"></i> 确认改签
+                </button>
+                <a href="{{ url_for('order_detail', order_id=order.id) }}" 
+                   class="btn btn-outline-secondary btn-lg">
+                    <i class="bi bi-arrow-left me-1"></i> 取消
+                </a>
+            </div>
+            {% endif %}
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    $(document).ready(function() {
+        $('.train-select-card').on('click', function() {
+            var radio = $(this).find('input[type="radio"]');
+            radio.prop('checked', true);
+            $('.train-select-card').removeClass('border-primary');
+            $(this).addClass('border-primary');
+        });
+
+        $('.train-select-card input[type="radio"]:checked').closest('.train-select-card').addClass('border-primary');
+
+        $('#changeBtn').on('click', function(e) {
+            var selected = $('input[name="new_train_id"]:checked').val();
+            if (!selected) {
+                alert('请选择要改签的车次');
+                e.preventDefault();
+                return;
+            }
+
+            var confirmed = confirm(
+                '确认要改签吗？\n\n' +
+                '改签后原订单将被标记为"已改签"\n' +
+                '请确认所选车次是否正确！'
+            );
+            
+            if (!confirmed) {
+                e.preventDefault();
+            }
+        });
+    });
+</script>
+
+<style>
+.train-select-card {
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.train-select-card:hover {
+    border-color: var(--primary-light);
+}
+
+.train-select-card.border-primary {
+    border-width: 2px;
+    background-color: #eff6ff;
+}
+
+.train-select-card .form-check-label {
+    cursor: pointer;
+}
+</style>
+{% endblock %}

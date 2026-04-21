@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+
+{% block title %}我的订单 - 火车售票管理系统{% endblock %}
+
+{% block page_header %}
+<div class="page-header">
+    <div class="container">
+        <div class="row align-items-center">
+            <div class="col-md-8">
+                <h2 class="page-title">
+                    <i class="bi bi-receipt me-2"></i>我的订单
+                </h2>
+                <p class="page-subtitle mb-0">查看和管理您的购票订单记录</p>
+            </div>
+            <div class="col-md-4 text-md-end">
+                <nav aria-label="breadcrumb">
+                    <ol class="breadcrumb mb-0 justify-content-md-end">
+                        <li class="breadcrumb-item"><a href="{{ url_for('index') }}">首页</a></li>
+                        <li class="breadcrumb-item active">我的订单</li>
+                    </ol>
+                </nav>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block content %}
+{% if orders %}
+    <div class="card mb-4">
+        <div class="card-body py-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-center">
+                <div class="mb-2 mb-md-0">
+                    <i class="bi bi-info-circle-fill text-primary me-2"></i>
+                    共 <strong class="text-primary">{{ orders|length }}</strong> 个订单
+                    {% if status_filter and status_filter != 'all' %}
+                    <span class="badge bg-secondary ms-2">
+                        {% if status_filter == 'paid' %}已支付
+                        {% elif status_filter == 'refunded' %}已退票
+                        {% elif status_filter == 'changed' %}已改签
+                        {% elif status_filter == 'cancelled' %}已取消
+                        {% endif %}
+                    </span>
+                    {% endif %}
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <div class="btn-group btn-group-sm" role="group">
+                        <a href="{{ url_for('orders') }}" 
+                           class="btn btn-outline-primary {% if not status_filter or status_filter == 'all' %}active{% endif %}">
+                            全部
+                        </a>
+                        <a href="{{ url_for('orders_filter', status='paid') }}" 
+                           class="btn btn-outline-primary {% if status_filter == 'paid' %}active{% endif %}">
+                            已支付
+                        </a>
+                        <a href="{{ url_for('orders_filter', status='refunded') }}" 
+                           class="btn btn-outline-primary {% if status_filter == 'refunded' %}active{% endif %}">
+                            已退票
+                        </a>
+                        <a href="{{ url_for('orders_filter', status='changed') }}" 
+                           class="btn btn-outline-primary {% if status_filter == 'changed' %}active{% endif %}">
+                            已改签
+                        </a>
+                    </div>
+                    <a href="{{ url_for('refund_orders') }}" class="btn btn-outline-danger btn-sm">
+                        <i class="bi bi-arrow-return-left me-1"></i>退换票记录
+                    </a>
+                    <a href="{{ url_for('index') }}" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-search me-1"></i>继续购票
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    {% for order in orders %}
+    <div class="order-card" id="order-{{ order.id }}">
+        <div class="row align-items-center">
+            <div class="col-md-8">
+                <div class="d-flex align-items-center mb-3">
+                    <h5 class="mb-0 me-3">
+                        <i class="bi bi-train-front text-primary me-1"></i>{{ order.train.train_no }}
+                    </h5>
+                    <span class="order-status 
+                        {% if order.status == '待支付' or order.status == '等待中' %}status-pending
+                        {% elif order.status == '已取消' or order.status == '已退票' or order.status == '已改签' %}status-cancelled
+                        {% else %}status-paid{% endif %}">
+                        {{ order.status }}
+                    </span>
+                </div>
+                
+                <div class="station-info mb-3">
+                    <div class="text-center">
+                        <div class="time">{{ order.train.departure_time }}</div>
+                        <div class="station-name">{{ order.train.start_station }}</div>
+                    </div>
+                    <div class="text-center px-3">
+                        <div class="duration">{{ order.train.duration }}</div>
+                        <div class="arrow-separator"><i class="bi bi-arrow-right"></i></div>
+                    </div>
+                    <div class="text-center">
+                        <div class="time">{{ order.train.arrival_time }}</div>
+                        <div class="station-name">{{ order.train.end_station }}</div>
+                    </div>
+                </div>
+                
+                <div class="info-badge me-2 mb-2 d-inline-flex">
+                    <i class="bi bi-calendar"></i>
+                    {{ order.train.date }}
+                </div>
+                <div class="info-badge me-2 mb-2 d-inline-flex">
+                    <i class="bi bi-person"></i>
+                    {{ order.passenger_name }}
+                </div>
+                <div class="info-badge me-2 mb-2 d-inline-flex">
+                    <i class="bi bi-ticket-perforated"></i>
+                    座位：{{ order.seat_no }}
+                </div>
+                <div class="info-badge mb-2 d-inline-flex">
+                    <i class="bi bi-receipt"></i>
+                    订单号：{{ order.order_no }}
+                </div>
+            </div>
+            
+            <div class="col-md-4 text-md-end text-center mt-3 mt-md-0">
+                <div class="price mb-2">{{ order.total_price }}</div>
+                <div class="text-muted-custom small mb-3">
+                    <i class="bi bi-clock me-1"></i>
+                    下单时间：{{ order.create_time.strftime('%Y-%m-%d %H:%M') }}
+                </div>
+                
+                <div class="btn-group" role="group">
+                    <a href="{{ url_for('order_detail', order_id=order.id) }}" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-eye me-1"></i>详情
+                    </a>
+                    {% if order.status == '已支付' %}
+                    <a href="{{ url_for('refund', order_id=order.id) }}" class="btn btn-outline-danger btn-sm">
+                        <i class="bi bi-arrow-return-left me-1"></i>退票
+                    </a>
+                    <a href="{{ url_for('change_train', order_id=order.id) }}" class="btn btn-outline-info btn-sm">
+                        <i class="bi bi-arrow-left-right me-1"></i>改签
+                    </a>
+                    {% endif %}
+                    {% if order.status == '待支付' %}
+                    <button class="btn btn-outline-danger btn-sm cancel-order-btn" 
+                            data-order-id="{{ order.id }}">
+                        <i class="bi bi-x-circle me-1"></i>取消
+                    </button>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+{% else %}
+    <div class="card">
+        <div class="card-body">
+            <div class="empty-state">
+                <i class="bi bi-receipt"></i>
+                <h4>暂无订单</h4>
+                <p>您还没有任何购票订单</p>
+                <a href="{{ url_for('index') }}" class="btn btn-primary">
+                    <i class="bi bi-search me-1"></i>去查询车票
+                </a>
+            </div>
+        </div>
+    </div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    $(document).ready(function() {
+        $('.cancel-order-btn').on('click', function() {
+            var orderId = $(this).data('order-id');
+            var btn = $(this);
+            
+            if (!confirm('确定要取消此订单吗？')) {
+                return;
+            }
+            
+            btn.prop('disabled', true).html('<i class="bi bi-hourglass-split me-1"></i>取消中...');
+            
+            $.ajax({
+                url: '/api/cancel_order/' + orderId,
+                method: 'POST',
+                dataType: 'json',
+                success: function(response) {
+                    if (response.success) {
+                        alert('订单已取消');
+                        window.location.reload();
+                    } else {
+                        alert(response.message);
+                        btn.prop('disabled', false).html('<i class="bi bi-x-circle me-1"></i>取消');
+                    }
+                },
+                error: function() {
+                    alert('取消订单失败，请稍后重试');
+                    btn.prop('disabled', false).html('<i class="bi bi-x-circle me-1"></i>取消');
+                }
+            });
+        });
+    });
+</script>
+{% endblock %}
